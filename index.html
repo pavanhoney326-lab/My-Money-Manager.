@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Money Manager</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f7f6; margin: 0; padding: 15px; color: #333; }
+        .header { background: #1e88e5; color: white; padding: 15px; border-radius: 10px; text-align: center; margin-bottom: 15px; }
+        .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .card { background: white; padding: 12px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); text-align: center; }
+        .card h4 { margin: 0 0 5px; font-size: 13px; color: #666; }
+        .card p { margin: 0; font-size: 18px; font-weight: bold; }
+        .green { color: #2e7d32; }
+        .red { color: #c62828; }
+        .blue { color: #1565c0; }
+        .box { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        h3 { margin-top: 0; font-size: 16px; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+        input, select, button { width: 100%; padding: 10px; margin: 6px 0; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 14px; }
+        button { background: #1e88e5; color: white; border: none; font-weight: bold; cursor: pointer; }
+        button.add-bank { background: #43a047; }
+        .bank-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; font-weight: bold; }
+        .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+        .tx-details small { color: #777; display: block; }
+        .del-btn { background: #e53935; width: auto; padding: 5px 10px; font-size: 12px; margin-left: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2 style="margin:0;">My Money Manager</h2>
+    <small>Daily Expense & Bank Tracker</small>
+</div>
+
+<div class="summary">
+    <div class="card">
+        <h4>Total Remaining</h4>
+        <p class="blue" id="totalBalance">₹0</p>
+    </div>
+    <div class="card">
+        <h4>Total Credit (In)</h4>
+        <p class="green" id="totalCredit">₹0</p>
+    </div>
+    <div class="card">
+        <h4>Total Debit (Out)</h4>
+        <p class="red" id="totalDebit">₹0</p>
+    </div>
+    <div class="card">
+        <h4>Banks Count</h4>
+        <p id="bankCount">0</p>
+    </div>
+</div>
+
+<div class="box">
+    <h3>🏦 Bank-wise Balance</h3>
+    <div id="bankList"></div>
+    <input type="text" id="newBankName" placeholder="Bank Name (e.g., SBI, HDFC, Cash)">
+    <input type="number" id="newBankBal" placeholder="Opening Balance (₹)">
+    <button class="add-bank" onclick="addBank()">+ Add Bank / Cash</button>
+</div>
+
+<div class="box">
+    <h3>➕ Add Credit / Debit Entry</h3>
+    <select id="txBank"></select>
+    <select id="txType">
+        <option value="debit">Debit (Expense / ఖర్చు)</option>
+        <option value="credit">Credit (Income / జమ)</option>
+    </select>
+    <input type="number" id="txAmount" placeholder="Amount (₹)">
+    <input type="text" id="txNote" placeholder="Reason / Category (e.g., Food, Salary, Petrol)">
+    <input type="date" id="txDate">
+    <button onclick="addTransaction()">Save Entry</button>
+</div>
+
+<div class="box">
+    <h3>📜 Recent History</h3>
+    <div id="txList"></div>
+</div>
+
+<script>
+    let banks = JSON.parse(localStorage.getItem('banks')) || [{ name: 'Cash', balance: 0 }];
+    let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+    document.getElementById('txDate').valueAsDate = new Date();
+
+    function saveData() {
+        localStorage.setItem('banks', JSON.stringify(banks));
+        localStorage.setItem('transactions', JSON.stringify(transactions));
+        render();
+    }
+
+    function addBank() {
+        let name = document.getElementById('newBankName').value.trim();
+        let bal = parseFloat(document.getElementById('newBankBal').value) || 0;
+        if (!name) return alert('Enter Bank Name');
+        banks.push({ name: name, balance: bal });
+        document.getElementById('newBankName').value = '';
+        document.getElementById('newBankBal').value = '';
+        saveData();
+    }
+
+    function addTransaction() {
+        let bankIdx = document.getElementById('txBank').value;
+        let type = document.getElementById('txType').value;
+        let amount = parseFloat(document.getElementById('txAmount').value);
+        let note = document.getElementById('txNote').value.trim() || 'General';
+        let date = document.getElementById('txDate').value;
+
+        if (isNaN(amount) || amount <= 0) return alert('Enter valid amount');
+        
+        if (type === 'credit') {
+            banks[bankIdx].balance += amount;
+        } else {
+            banks[bankIdx].balance -= amount;
+        }
+
+        transactions.unshift({
+            id: Date.now(),
+            bankName: banks[bankIdx].name,
+            bankIdx: bankIdx,
+            type: type,
+            amount: amount,
+            note: note,
+            date: date
+        });
+
+        document.getElementById('txAmount').value = '';
+        document.getElementById('txNote').value = '';
+        saveData();
+    }
+
+    function deleteTx(id) {
+        let idx = transactions.findIndex(t => t.id === id);
+        if (idx === -1) return;
+        let tx = transactions[idx];
+        let bIdx = banks.findIndex(b => b.name === tx.bankName);
+        if (bIdx !== -1) {
+            if (tx.type === 'credit') banks[bIdx].balance -= tx.amount;
+            else banks[bIdx].balance += tx.amount;
+        }
+        transactions.splice(idx, 1);
+        saveData();
+    }
+
+    function render() {
+        let totalBal = 0, totalCred = 0, totalDeb = 0;
+        let bankListHTML = '', bankSelectHTML = '';
+
+        banks.forEach((b, i) => {
+            totalBal += b.balance;
+            bankListHTML += `<div class="bank-item"><span>${b.name}</span><span>₹${b.balance.toFixed(2)}</span></div>`;
+            bankSelectHTML += `<option value="${i}">${b.name} (₹${b.balance})</option>`;
+        });
+
+        let txHTML = '';
+        transactions.forEach(t => {
+            if (t.type === 'credit') totalCred += t.amount;
+            else totalDeb += t.amount;
+            let colorClass = t.type === 'credit' ? 'green' : 'red';
+            let sign = t.type === 'credit' ? '+' : '-';
+            txHTML += `
+                <div class="tx-item">
+                    <div class="tx-details">
+                        <strong>${t.note}</strong> (${t.bankName})
+                        <small>${t.date}</small>
+                    </div>
+                    <div>
+                        <span class="${colorClass}"><strong>${sign}₹${t.amount}</strong></span>
+                        <button class="del-btn" onclick="deleteTx(${t.id})">X</button>
+                    </div>
+                </div>`;
+        });
+
+        document.getElementById('totalBalance').innerText = '₹' + totalBal.toFixed(2);
+        document.getElementById('totalCredit').innerText = '₹' + totalCred.toFixed(2);
+        document.getElementById('totalDebit').innerText = '₹' + totalDeb.toFixed(2);
+        document.getElementById('bankCount').innerText = banks.length;
+        document.getElementById('bankList').innerHTML = bankListHTML;
+        document.getElementById('txBank').innerHTML = bankSelectHTML;
+        document.getElementById('txList').innerHTML = txHTML || '<small>No transactions yet</small>';
+    }
+
+    render();
+</script>
+</body>
+</html>
