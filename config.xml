@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<widget id="com.mymoney.manager" version="1.0.0" xmlns="http://w3.org">
+    <name>My Money Manager</name>
+    <description>Personal Daily Expense and Bank Balance Tracker</description>
+    <content src="index.html" />
+    <allow-intent href="http://*/*" />
+    <allow-intent href="https://*/*" />
+</widget>
